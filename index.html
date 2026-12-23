@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nuestra última luna del año</title>
+<meta name="claude:search" content="Cielo nocturno interactivo y romántico sobre la última luna llena de 2026. Se arrastra la luna, se tocan tres estrellas que forman un triángulo y se escriben mensajes que aparecen hechos de estrellas.">
+<link href="https://fonts.googleapis.com/css2?family=Gloock&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark}
+html,body{margin:0;height:100%;overflow:hidden;background:#0c1434;color:#e8edf7;font-family:Gloock,serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none}
+header,footer{position:fixed;left:0;right:0;text-align:center;padding:14px}
+header{top:env(safe-area-inset-top,0px);pointer-events:none;font-size:1.15rem}
+footer{bottom:0;padding-bottom:calc(14px + env(safe-area-inset-bottom,0px))}
+#cuenta{font-size:.95rem;color:#a9c6f0;margin-bottom:8px}
+form{display:flex;gap:8px;max-width:28rem;margin:auto}
+input{flex:1;min-width:0;font:16px Gloock,serif;color:#e8edf7;background:#0b1330cc;border:1px solid #a9c6f0;border-radius:99px;padding:11px 16px}
+button{font:16px Gloock,serif;background:#e8edf7;color:#101a3d;border:0;border-radius:99px;padding:0 16px;cursor:pointer}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Cielo interactivo: toca las estrellas y arrastra la luna"></canvas>
+<header id="guia">Toca las tres estrellas brillantes</header>
+<footer>
+<div id="cuenta"></div>
+<form id="f"><input id="msg" maxlength="60" placeholder="Escríbele algo en el cielo" aria-label="Mensaje"><button>Proyectar</button></form>
+</footer>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d'),guia=document.getElementById('guia');
+let W,H,R,fondo=[],letras=[],fugaces=[],luna,borrar=0,dichos=[],fin=false;
+const FIN='SIEMPRE ESTARÉ PARA TI';
+const texto=()=>(fin?[FIN,...dichos]:dichos).join('\n');
+const proyecta=()=>{const t=texto();if(t){escribe(t,true)}else{letras=[];guia.style.opacity=1}};
+function coloca(){R=Math.min(W,H)*.24;luna={x:W/2,y:H*.66};}
+try{const g=JSON.parse(localStorage.getItem('cielo'));if(Array.isArray(g))dichos=g.filter(m=>typeof m==='string');}catch(e){}
+const colores=['#5aa9ff','#ffd93d','#ff5c5c'];
+const tri=[{col:'#ff5c5c',n:'Betelgeuse',px:.7,py:.3,m:'Contigo todo brilla'},{col:'#ffd93d',n:'Proción',px:.22,py:.38,m:'Tu risa es mi favorita'},{col:'#5aa9ff',n:'Sirio',px:.55,py:.56,m:'Te elijo a ti'}];
+const azar=(a,b)=>a+Math.random()*(b-a);
+function mide(){const d=devicePixelRatio||1;W=innerWidth;H=innerHeight;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0);
+ R=Math.min(W,H)*.13;luna={x:W*.25,y:H*.7};
+ fondo=Array.from({length:220},()=>({x:azar(0,W),y:azar(0,H),r:azar(.4,1.6),f:azar(0,7),z:azar(.2,1)}));letras=[];if(fin)coloca();}
+function escribe(t,fijo){const o=document.createElement('canvas');o.width=W;o.height=H;const g=o.getContext('2d');
+ let s=Math.max(30,Math.min(64,W/10)),lineas;
+ do{g.font=s+'px Gloock,serif';lineas=[];for(const parte of t.split('\n')){lineas.push('');for(const p of parte.split(/\s+/)){const u=lineas.length-1,n=(lineas[u]+' '+p).trim();if(g.measureText(n).width>W*.9&&lineas[u])lineas.push(p);else lineas[u]=n;}}s-=3;}while(lineas.length*s*1.15>H*.6&&s>18);
+ g.textAlign='center';g.fillStyle='#fff';
+ lineas.forEach((l,i)=>g.fillText(l,W/2,H*.18+i*s*1.15,W*.94));
+ const d=g.getImageData(0,0,W,H).data,pts=[];
+ for(let j=0;j<H;j+=3)for(let i=0;i<W;i+=3)if(d[(j*W+i)*4+3]>128)pts.push([i,j]);
+ letras=pts.map(([i,j])=>({x:azar(0,W),y:azar(0,H),tx:i,ty:j}));guia.style.opacity=0;
+ clearTimeout(borrar);if(!fijo)borrar=setTimeout(proyecta,7000);}
+function punto(a,b,r,col){x.beginPath();x.arc(a,b,r,0,7);x.fillStyle=col;x.fill();}
+let ox=0,oy=0;
+function dibuja(t){x.clearRect(0,0,W,H);
+ for(const s of fondo){x.globalAlpha=.4+.5*Math.abs(Math.sin(t/900+s.f));punto((s.x+ox*s.z+W)%W,(s.y+oy*s.z+H)%H,s.r,colores[Math.floor(s.f)%3]);}
+ x.globalAlpha=1;
+ const v=tri.filter(s=>s.on);
+ if(v.length>1){x.beginPath();v.forEach((s,i)=>x[i?'lineTo':'moveTo'](s.px*W,s.py*H));if(v.length===3)x.closePath();x.strokeStyle='#a9c6f0';x.stroke();}
+ for(const s of tri){x.shadowColor=s.col;x.shadowBlur=18+8*Math.sin(t/300);punto(s.px*W,s.py*H,s.on?7:5,x.shadowColor);x.shadowBlur=0;
+  if(s.on){x.font='14px Gloock,serif';x.textAlign='center';x.fillStyle=s.col;x.fillText(s.n,s.px*W,s.py*H+26);}}
+ x.shadowColor='#e8edf7';x.shadowBlur=50;punto(luna.x,luna.y,R,'#e8edf7');x.shadowBlur=0;
+ for(const [a,b,r] of [[-.35,-.3,.17],[.25,.25,.27],[.4,-.4,.1],[-.4,.4,.13]])punto(luna.x+a*R,luna.y+b*R,r*R,'#c2cbe0');
+ for(const p of letras){p.x+=(p.tx-p.x)*.05;p.y+=(p.ty-p.y)*.05;punto(p.x,p.y,1.4,'#ffe6bd');}
+ fugaces=fugaces.filter(f=>f.v>0);
+ for(const f of fugaces){f.x+=9;f.y+=4;f.v-=.02;x.globalAlpha=Math.max(0,f.v);x.beginPath();x.moveTo(f.x,f.y);x.lineTo(f.x-70,f.y-31);x.strokeStyle='#fff';x.lineWidth=2;x.stroke();x.lineWidth=1;x.globalAlpha=1;}
+ requestAnimationFrame(dibuja);}
+let modo,ant,espera;
+c.onpointerdown=e=>{const a=e.clientX,b=e.clientY;ant=[a,b];c.setPointerCapture(e.pointerId);
+ const s=tri.find(s=>Math.hypot(a-s.px*W,b-s.py*H)<34);
+ if(s){s.on=true;modo='';escribe(tri.every(q=>q.on)?'Nuestro triángulo está completo. Te amo':s.m);return;}
+ if(Math.hypot(a-luna.x,b-luna.y)<R){modo='luna';espera=setTimeout(()=>escribe('Quiero ver todas las lunas contigo'),900);return;}
+ modo='cielo';fugaces.push({x:a,y:b,v:1});};
+c.onpointermove=e=>{if(!modo)return;const dx=e.clientX-ant[0],dy=e.clientY-ant[1];ant=[e.clientX,e.clientY];
+ if(modo==='luna'){luna.x+=dx;luna.y+=dy;if(Math.hypot(dx,dy)>3)clearTimeout(espera);}else{ox=(ox+dx)%W;oy=(oy+dy)%H;}};
+c.onpointerup=c.onpointercancel=()=>{modo='';clearTimeout(espera)};
+document.getElementById('f').onsubmit=e=>{e.preventDefault();const m=document.getElementById('msg');if(m.value.trim()){dichos.push(m.value.trim());try{localStorage.setItem('cielo',JSON.stringify(dichos))}catch(e){}escribe(texto(),true);m.value='';m.blur();}};
+const meta=Date.parse('2026-12-24T01:28:00Z');
+function cuenta(){const s=Math.floor((meta-Date.now())/1000);document.getElementById('cuenta').textContent=s>0?`Luna llena en ${Math.floor(s/3600)} h ${Math.floor(s/60)%60} min ${s%60} s`:'La luna ya está llena. Salgan a mirarla.';
+ if((s<=0||location.hash==='#final')&&!fin){fin=true;coloca();proyecta();}}
+const alCambiar=()=>{if(innerWidth!==W){mide();proyecta()}};
+addEventListener('resize',alCambiar);
+mide();requestAnimationFrame(dibuja);document.fonts.ready.then(()=>{proyecta();cuenta();setInterval(cuenta,1000);});
+</script>
+</body>
+</html>
